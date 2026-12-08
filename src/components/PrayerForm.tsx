@@ -5,7 +5,7 @@ import { useSession } from 'next-auth/react'
 
 export function PrayerForm() {
   const { data: session } = useSession()
-  const [form, setForm] = useState({ name: '', content: '', isAnonymous: false, isPrivate: false, shareConsent: false, website: '' })
+  const [form, setForm] = useState({ name: '', content: '', isAnonymous: false, isPrivate: false, shareConsent: false, durationDays: 30, website: '' })
   const [startedAt] = useState(() => Date.now())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -28,7 +28,7 @@ export function PrayerForm() {
       return setError(d.error ?? 'Something went wrong. Please try again.')
     }
     setSent(form.isPrivate || !form.shareConsent ? 'private' : 'public')
-    setForm({ name: '', content: '', isAnonymous: false, isPrivate: false, shareConsent: false, website: '' })
+    setForm({ name: '', content: '', isAnonymous: false, isPrivate: false, shareConsent: false, durationDays: 30, website: '' })
   }
 
   if (sent) {
@@ -103,6 +103,27 @@ export function PrayerForm() {
           <input type="checkbox" className="check" disabled={form.isPrivate || !form.shareConsent} checked={form.isAnonymous} onChange={(e) => set('isAnonymous', e.target.checked)} />
           <span>Post it anonymously (your name is not shown)</span>
         </label>
+        {!form.isPrivate && form.shareConsent && (
+          <div className="pl-8">
+            <p id="pr-days" className="text-sm font-semibold text-lm-text dark:text-warm">How long should it stay on the wall?</p>
+            <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-labelledby="pr-days">
+              {[7, 14, 30].map((d) => (
+                <label
+                  key={d}
+                  className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ember ${
+                    form.durationDays === d
+                      ? 'border-ember bg-ember/10 text-ember'
+                      : 'border-lm-border text-lm-muted hover:border-ember dark:border-ember/20 dark:text-warm-muted'
+                  }`}
+                >
+                  <input type="radio" name="pr-days" className="sr-only" checked={form.durationDays === d} onChange={() => set('durationDays', d)} />
+                  {d === 7 ? '1 week' : d === 14 ? '2 weeks' : '30 days'}
+                </label>
+              ))}
+            </div>
+            <span className="hint mt-2 block">Counted from when it appears. Signed in? You can take it down sooner from your bookmarks &amp; notes page.</span>
+          </div>
+        )}
       </fieldset>
 
       {error && <p className="text-sm font-medium text-red-600 dark:text-red-400" role="alert">{error}</p>}

@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic'
 import { prisma } from '@/lib/prisma'
 import { bool, botCheck, clientIp, fail, getSession, json, rateLimited, readBody, text } from '@/lib/api'
-import { getPublicPrayers } from '@/lib/prayer'
+import { getPublicPrayers, prayerDays } from '@/lib/prayer'
 
 // GET — public prayer wall (approved + not private + consented only)
 export async function GET() {
@@ -9,7 +9,7 @@ export async function GET() {
   return json(await getPublicPrayers(session?.user?.id ?? null))
 }
 
-// POST { content, name?, isAnonymous?, isPrivate?, shareConsent?, website? }
+// POST { content, name?, isAnonymous?, isPrivate?, shareConsent?, durationDays? (7|14|30), website? }
 // Open to visitors; signed-in members are linked to their request.
 export async function POST(req: Request) {
   const body = await readBody(req)
@@ -38,6 +38,7 @@ export async function POST(req: Request) {
       isAnonymous,
       isPrivate,
       shareConsent,
+      durationDays: prayerDays(body.durationDays),
     },
   })
   return json({ ok: true }, 201)

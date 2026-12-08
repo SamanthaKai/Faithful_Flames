@@ -10,6 +10,8 @@ import { AccountSettings } from '@/components/AccountSettings'
 import { ReadingPathSetting } from '@/components/ReadingPathSetting'
 import { ThemePicker } from '@/components/ThemePicker'
 import { getJourney } from '@/lib/journey'
+import { getMyPrayers } from '@/lib/prayer'
+import { MyPrayers } from '@/components/MyPrayers'
 
 export const metadata: Metadata = { title: 'My bookmarks & notes' }
 
@@ -18,7 +20,7 @@ export default async function MySpacePage() {
   if (!session?.user?.id) redirect('/login?callbackUrl=/profile')
   const userId = session.user.id
 
-  const [user, bookmarks, notes, legacyReflections, journal, journey] = await Promise.all([
+  const [user, bookmarks, notes, legacyReflections, journal, journey, myPrayers] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true, password: true } }),
     prisma.bookmark.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } }),
     prisma.reflection.findMany({
@@ -29,6 +31,7 @@ export default async function MySpacePage() {
     prisma.reflection.findMany({ where: { userId, devotionId: null }, orderBy: { createdAt: 'desc' } }),
     prisma.journalEntry.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } }),
     getJourney(userId),
+    getMyPrayers(userId),
   ])
 
   const devotionIds = bookmarks.filter((b) => b.contentType === 'DEVOTION').map((b) => b.contentId)
@@ -123,6 +126,11 @@ export default async function MySpacePage() {
             ))}
           </ul>
         )}
+      </section>
+
+      <section className="mt-14" aria-labelledby="prayers">
+        <h2 id="prayers" className="font-heading text-2xl font-bold text-lm-text dark:text-warm">Your prayer requests</h2>
+        <MyPrayers prayers={myPrayers} />
       </section>
 
       {(legacyReflections.length > 0 || journal.length > 0) && (

@@ -364,10 +364,23 @@ model PrayerRequest {
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @default(now()) @updatedAt
 
+  // How long (days) the submitter wants it on the wall. The clock starts when an
+  // admin approves it (expiresAt = approval + durationDays). Rows from before this
+  // field existed have expiresAt = null and expire 30 days after createdAt.
+  durationDays Int?
+  expiresAt    DateTime?
+  // Set when the member removes their own request: hidden from everyone but admins.
+  removedAt    DateTime?
+  // The member's answer when removing it: true = answered, false = not yet, null = didn't say.
+  answered     Boolean?
+  // Set on requests imported from the old forum (keeps the import from running twice).
+  legacyForumPostId String?
+
   user    User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
   prayers PrayerRequestPrayer[]
 
   @@index([status, isPrivate, shareConsent])
+  @@index([userId])
 }
 
 model PrayerRequestPrayer {

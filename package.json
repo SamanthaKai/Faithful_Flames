@@ -12,7 +12,8 @@
     "db:generate": "prisma generate",
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
-    "admin": "tsx scripts/admin.ts"
+    "admin": "tsx scripts/admin.ts",
+    "import:forum-prayers": "tsx scripts/import-forum-prayers.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.7.2",

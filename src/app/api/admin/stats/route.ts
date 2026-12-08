@@ -17,7 +17,7 @@ export async function GET() {
       _sum: { views: true },
     }),
     prisma.testimony.count({ where: { isApproved: false, reviewedAt: null } }),
-    prisma.prayerRequest.count({ where: { status: 'PENDING' } }),
+    prisma.prayerRequest.count({ where: { status: 'PENDING', removedAt: null } }),
     prisma.comment.count({ where: { deletedAt: null, reports: { some: { resolvedAt: null } } } }),
     prisma.devotion.findFirst({ where: { dayKey: today }, select: { id: true, title: true, isPublished: true } }),
   ])

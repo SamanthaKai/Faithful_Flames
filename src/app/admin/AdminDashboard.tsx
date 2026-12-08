@@ -431,50 +431,75 @@ function Devotions({ today }: { today: string }) {
 type PrayerRow = {
   id: string; name: string | null; content: string; isAnonymous: boolean; isPrivate: boolean; shareConsent: boolean
   status: 'PENDING' | 'APPROVED' | 'ARCHIVED'; createdAt: string; user: { email: string; name: string | null } | null; _count: { prayers: number }
+  durationDays: number | null; endsAt: string; ended: boolean; removedAt: string | null; answered: boolean | null; legacyForumPostId: string | null
+}
+type PrayerFilter = 'PENDING' | 'APPROVED' | 'ARCHIVED' | 'ENDED' | 'REMOVED' | 'ALL'
+
+function prayerBucket(r: PrayerRow): Exclude<PrayerFilter, 'ALL'> {
+  if (r.removedAt) return 'REMOVED'
+  if (r.status === 'PENDING') return 'PENDING'
+  if (r.status === 'ARCHIVED') return 'ARCHIVED'
+  return r.ended ? 'ENDED' : 'APPROVED'
 }
 
 function Prayer() {
   const { data, reload } = useLoad<PrayerRow[]>('/api/admin/prayer')
   const dialog = useDialog()
-  const [filter, setFilter] = useState<'PENDING' | 'APPROVED' | 'ARCHIVED' | 'ALL'>('PENDING')
+  const [filter, setFilter] = useState<PrayerFilter>('PENDING')
   const setStatus = async (id: string, status: PrayerRow['status']) => {
     try { await api(`/api/admin/prayer/${id}`, 'PATCH', { status }); reload() } catch (e) { toast.error((e as Error).message) }
   }
   const remove = async (id: string) => {
-    if (!(await dialog.confirm({ title: 'Delete this prayer request?', message: 'It will be removed permanently, along with its prayer count. To just take it off the wall, use Archive instead.', confirmLabel: 'Delete', danger: true }))) return
+    if (!(await dialog.confirm({ title: 'Delete this prayer request?', message: 'It will be removed permanently, along with its prayer count and history. To just take it off the wall, use Archive instead.', confirmLabel: 'Delete', danger: true }))) return
     try { await api(`/api/admin/prayer/${id}`, 'DELETE'); reload() } catch (e) { toast.error((e as Error).message) }
   }
-  const rows = (data ?? []).filter((r) => filter === 'ALL' || r.status === filter)
+  const rows = (data ?? []).filter((r) => filter === 'ALL' || prayerBucket(r) === filter)
+  const count = (b: PrayerFilter) => (data ?? []).filter((r) => prayerBucket(r) === b).length
+  const answered = (data ?? []).filter((r) => r.answered === true).length
 
   return (
     <div>
-      <Filter value={filter} onChange={setFilter} options={['PENDING', 'APPROVED', 'ARCHIVED', 'ALL']} counts={data ? {
-        PENDING: data.filter((r) => r.status === 'PENDING').length,
+      <Filter value={filter} onChange={setFilter} options={['PENDING', 'APPROVED', 'ENDED', 'ARCHIVED', 'REMOVED', 'ALL']} counts={data ? {
+        PENDING: count('PENDING'), REMOVED: count('REMOVED'),
       } : {}} />
       <p className="mb-5 text-xs text-lm-muted dark:text-warm-muted">
         &ldquo;Approve&rdquo; marks a request as reviewed. It appears on the public wall <strong>only</strong> if the person consented
-        to sharing and did not mark it private. Private requests are never shown publicly.
+        to sharing and did not mark it private, and it leaves the wall after the time they chose (counted from approval).
+        &ldquo;Ended&rdquo; requests have run their time. &ldquo;Removed&rdquo; requests were taken down by the member and are hidden
+        from everyone but admins{answered ? ` (${answered} marked answered)` : ''}.
       </p>
       {!data ? <p className="text-sm text-lm-muted">Loading…</p> : rows.length === 0 ? <p className="text-sm text-lm-muted">Nothing here.</p> : (
         <ul className="space-y-3">
           {rows.map((r) => {
-            const isPublic = r.status === 'APPROVED' && !r.isPrivate && r.shareConsent
+            const bucket = prayerBucket(r)
+            const shared = !r.isPrivate && r.shareConsent
+            const isPublic = bucket === 'APPROVED' && shared
             return (
               <li key={r.id} className="panel p-5">
                 <div className="mb-2 flex flex-wrap items-center gap-1.5">
                   {r.isPrivate ? <Badge tone="red">Private</Badge> : r.shareConsent ? <Badge tone="ember">May be shared</Badge> : <Badge tone="gray">No consent to share</Badge>}
                   {r.isAnonymous && <Badge tone="gray">Anonymous</Badge>}
                   {isPublic && <Badge tone="green">On public wall</Badge>}
+                  {bucket === 'ENDED' && <Badge tone="gray">Ended</Badge>}
+                  {r.removedAt && <Badge tone="gray">Removed by member</Badge>}
+                  {r.removedAt && (r.answered === true ? <Badge tone="green">Answered</Badge> : r.answered === false ? <Badge tone="ember">Not answered yet</Badge> : <Badge tone="gray">Didn&rsquo;t say</Badge>)}
+                  {r.legacyForumPostId && <Badge tone="gray">From old forum</Badge>}
                   <span className="ml-auto text-xs text-lm-muted dark:text-warm-muted">{fmtDate(r.createdAt)}</span>
                 </div>
                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-lm-text dark:text-warm">{r.content}</p>
                 <p className="mt-2 text-xs text-lm-muted dark:text-warm-muted">
                   From {r.name ?? 'no name given'}{r.user ? ` (${r.user.email})` : ' (visitor)'} · prayed for {r._count.prayers}×
+                  {shared && !r.removedAt && (
+                    r.status === 'PENDING'
+                      ? ` · will stay up ${r.durationDays ?? 30} days once approved`
+                      : ` · ${r.ended ? 'left' : 'leaves'} the wall ${fmtDate(r.endsAt)}`
+                  )}
+                  {r.removedAt && ` · removed ${fmtDate(r.removedAt)}`}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-3 text-xs font-semibold">
-                  {r.status !== 'APPROVED' && <button type="button" onClick={() => setStatus(r.id, 'APPROVED')} className="text-emerald-700 hover:underline dark:text-emerald-400">Approve</button>}
-                  {r.status !== 'ARCHIVED' && <button type="button" onClick={() => setStatus(r.id, 'ARCHIVED')} className="text-lm-muted hover:underline dark:text-warm-muted">Archive{isPublic ? ' (remove from wall)' : ''}</button>}
-                  {r.status !== 'PENDING' && <button type="button" onClick={() => setStatus(r.id, 'PENDING')} className="text-lm-muted hover:underline dark:text-warm-muted">Back to pending</button>}
+                  {!r.removedAt && r.status !== 'APPROVED' && <button type="button" onClick={() => setStatus(r.id, 'APPROVED')} className="text-emerald-700 hover:underline dark:text-emerald-400">Approve{r.status === 'ARCHIVED' && shared ? ' (restarts its time on the wall)' : ''}</button>}
+                  {!r.removedAt && r.status !== 'ARCHIVED' && <button type="button" onClick={() => setStatus(r.id, 'ARCHIVED')} className="text-lm-muted hover:underline dark:text-warm-muted">Archive{isPublic ? ' (remove from wall)' : ''}</button>}
+                  {!r.removedAt && r.status !== 'PENDING' && <button type="button" onClick={() => setStatus(r.id, 'PENDING')} className="text-lm-muted hover:underline dark:text-warm-muted">Back to pending</button>}
                   <button type="button" onClick={() => remove(r.id)} className="text-red-600 hover:underline">Delete</button>
                 </div>
               </li>
