@@ -417,4 +417,4 @@ Four colour themes, chosen per device. Light/dark mode still works on its own, a
 ## Notes
 - ❎ Requests sent by visitors without an account can't be removed by them (there's no account to prove they wrote it). An admin can archive or delete them.
 - ❎ Replies on the old forum prayer posts aren't copied (still kept in the database).
-- ❎ Not committed or pushed yet. After deploying, run `npm run import:forum-prayers` once to see what would be copied, then with `-- --apply`.
+- ✅ Pushed 8 December 2026 (a27d82c). After it deploys, run `npm run import:forum-prayers` once to see what would be copied, then with `-- --apply`.
